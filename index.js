@@ -22,7 +22,7 @@ function getTodos() {
 
             if (commentStart !== -1) {
                 const comment = line.substring(commentStart + 2);
-                if (comment.toLowerCase().includes('todo')) {
+                if (comment.toLowerCase().includes('todo ')) {
                     todos.push(comment.trim());
                 }
             }
@@ -32,181 +32,143 @@ function getTodos() {
     return todos;
 }
 
+function extractUser(comment) {
+    const todoIndex = comment.toUpperCase().indexOf('TODO');
+    if (todoIndex === -1) 
+        return null;
+
+    let start = todoIndex + 4;
+
+    while (start < comment.length && comment[start] === ' ') 
+        start++;
+
+    const semicolonIndex = comment.indexOf(';', start);
+    if (semicolonIndex === -1) 
+        return null;
+
+    return comment.substring(start, semicolonIndex).trim();
+}
+
+function extractDate(comment) {
+    const todoIndex = comment.toUpperCase().indexOf('TODO');
+    if (todoIndex === -1) 
+        return null;
+
+    let start = todoIndex + 4;
+    while (start < comment.length && comment[start] === ' ') 
+        start++;
+
+    const firstSemicolon = comment.indexOf(';', start);
+    if (firstSemicolon === -1) 
+        return null;
+
+    const afterFirst = firstSemicolon + 1;
+    const secondSemicolon = comment.indexOf(';', afterFirst);
+
+    if (secondSemicolon === -1) 
+        return null;
+    const possibleDate = comment.substring(afterFirst, secondSemicolon).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(possibleDate)) {
+        return possibleDate;
+    }
+    return null;
+}
+
+function countImportance(comment) {
+    let count = 0;
+    for (let i = 0; i < comment.length; i++) {
+        if (comment[i] === '!') count++;
+    }
+    return count;
+}
+
+function sortImportance(todos) {
+    return todos.slice().sort((a, b) => countImportance(b) - countImportance(a));
+}
+
+function sortUser(todos) {
+    return todos.slice().sort((a, b) => {
+        const userA = extractUser(a);
+        const userB = extractUser(b);
+        if (userA === null && userB === null) return 0;
+        if (userA === null) return 1;
+        if (userB === null) return -1;
+        return userA.localeCompare(userB);
+    });
+}
+
+function sortDate(todos) {
+    return todos.slice().sort((a, b) => {
+        const dateA = extractDate(a);
+        const dateB = extractDate(b);
+        if (dateA === null && dateB === null) return 0;
+        if (dateA === null) return 1;
+        if (dateB === null) return -1;
+        if (dateA > dateB) return -1;
+        if (dateA < dateB) return 1;
+        return 0;
+    });
+}
+
+function getTodosFromUser(todos, username) {
+    const result = [];
+    const searchUsername = username.toLowerCase();
+    for (const todo of todos) {
+        const user = extractUser(todo);
+        if (user && user.toLowerCase() === searchUsername) {
+            result.push(todo);
+        }
+    }
+    return result;
+}
+// TODO !!!!!
 function processCommand(command) {
-    let commandArray = command.split(" ")
-    switch (commandArray[0]) {
+    let commandArray = command.split(' ');
+    let cmd = commandArray[0].toLowerCase();
+
+    switch (cmd) {
         case 'exit':
             process.exit(0);
             break;
         case 'show':
             const todos = getTodos();
             console.log(todos);
-            break
-        case 'important':
+            break;
+        case 'important': {
             const todoImportant = getTodos();
             const filtered = todoImportant.filter(str => str.includes('!'));
-            console.log(sortByCharDesc(filtered, '!'));
-            break
-        case 'user':
-            if (commandArray.length < 2) break;
-            const todosUser = getTodosFromUser(getTodos(), commandArray[1]);
+            console.log(sortImportance(filtered));
+            break;
+        }
+        case 'user': {
+            const username = commandArray.slice(1).join(' ');
+            const todosUser = getTodosFromUser(getTodos(), username);
             console.log(todosUser);
-        case 'sort':
-            if (commandArray.length < 2) {
-                console.log('Укажите параметр: importance, user или date');
-                break;
-            }
-            const sortParam = commandArray[1].toLowerCase();
-            const todosForSort = getTodos();
-            const sortedTodos = sortTodos(todosForSort, sortParam);
-            console.log(sortedTodos);
             break;
+        }
+        case 'sort': {
+            const sortType = commandArray[1].toLowerCase();
+            const todos = getTodos();
+            let sorted;
+            switch (sortType) {
+                case 'importance':
+                    sorted = sortImportance(todos);
+                    break;
+                case 'user':
+                    sorted = sortUser(todos);
+                    break;
+                case 'date':
+                    sorted = sortDate(todos);
+                    break;
+                default:
+                    console.log('Не знаю такое');
+                    return;
+            }
+            console.log(sorted);
+            break;
+        }
         default:
-            console.log('wrong command');
+            console.log('сосиска');
             break;
     }
 }
-
-// TODO you can do it!
-function getTodosFromUser(todos, username) {
-    if (!username) return [];
-    
-    const result = [];
-    const searchUsername = username.toLowerCase().trim();
-    
-    for (let i = 0; i < todos.length; i++) {
-        const todo = todos[i];
-        
-        const todoIndex = todo.toUpperCase().indexOf('TODO {');
-        
-        if (todoIndex !== -1) {
-            const startBrace = todo.indexOf('{', todoIndex);
-            if (startBrace !== -1) {
-                const endSemicolon = todo.indexOf(';', startBrace);
-                
-                if (endSemicolon !== -1) {
-                    let todoAuthor = todo.substring(startBrace + 1, endSemicolon).trim().toLowerCase();
-                    
-                    if (todoAuthor === searchUsername) {
-                        result.push(todo);
-                    }
-                }
-            }
-        }
-    }
-    
-    return result;
-}
-
-function sortTodos(todos, param) {
-    const todosCopy = [...todos];
-    
-    switch(param) {
-        case 'importance':
-            return todosCopy.sort((a, b) => {
-                const countA = countChar(a, '!');
-                const countB = countChar(b, '!');
-                return countB - countA;
-            });
-            
-        case 'user':
-            return todosCopy.sort((a, b) => {
-                const userA = extractUser(a);
-                const userB = extractUser(b);
-                
-                if (userA === '' && userB === '') return 0;
-                if (userA === '') return 1;
-                if (userB === '') return -1;
-                
-                if (userA < userB) return -1;
-                if (userA > userB) return 1;
-                return 0;
-            });
-            
-        case 'date':
-            return todosCopy.sort((a, b) => {
-                const dateA = extractDate(a);
-                const dateB = extractDate(b);
-                
-                if (dateA === '' && dateB === '') return 0;
-                if (dateA === '') return 1;
-                if (dateB === '') return -1;
-                
-                const normalizedA = normalizeDate(dateA);
-                const normalizedB = normalizeDate(dateB);
-                
-                if (normalizedA > normalizedB) return -1;
-                if (normalizedA < normalizedB) return 1;
-                return 0;
-            });
-            
-        default:
-            return todosCopy;
-    }
-}
-
-function countChar(str, char) {
-    let count = 0;
-    for (let i = 0; i < str.length; i++) {
-        if (str[i] === char) count++;
-    }
-    return count;
-}
-
-function extractUser(todo) {
-    const todoUpper = todo.toUpperCase();
-    const todoIndex = todoUpper.indexOf('TODO {');
-    
-    if (todoIndex === -1) return '';
-    
-    const startBrace = todo.indexOf('{', todoIndex);
-    if (startBrace === -1) return '';
-    
-    const endSemicolon = todo.indexOf(';', startBrace);
-    if (endSemicolon === -1) return '';
-    
-    return todo.substring(startBrace + 1, endSemicolon).trim();
-}
-
-function extractDate(todo) {
-    const todoUpper = todo.toUpperCase();
-    const todoIndex = todoUpper.indexOf('TODO {');
-    
-    if (todoIndex === -1) return '';
-    
-    const startBrace = todo.indexOf('{', todoIndex);
-    if (startBrace === -1) return '';
-    
-    const firstSemicolon = todo.indexOf(';', startBrace);
-    if (firstSemicolon === -1) return '';
-    
-    const secondSemicolon = todo.indexOf(';', firstSemicolon + 1);
-    if (secondSemicolon === -1) return '';
-    
-    return todo.substring(firstSemicolon + 1, secondSemicolon).trim();
-}
-
-function normalizeDate(dateStr) {
-    if (dateStr.includes('.')) {
-        const parts = dateStr.split('.');
-        if (parts.length === 3) {
-            return parts[2] + parts[1] + parts[0];
-        }
-    }
-    else if (dateStr.includes('-')) {
-        const parts = dateStr.split('-');
-        if (parts.length === 3) {
-            return parts[0] + parts[1] + parts[2];
-        }
-    }
-    else if (dateStr.includes('/')) {
-        const parts = dateStr.split('/');
-        if (parts.length === 3) {
-            return parts[2] + parts[1] + parts[0];
-        }
-    }
-    
-    return dateStr;
-}
-
-// TODO you can do it!
