@@ -33,7 +33,8 @@ function getTodos() {
 }
 
 function processCommand(command) {
-    switch (command) {
+    let commandArray = command.split(" ")
+    switch (commandArray[0]) {
         case 'exit':
             process.exit(0);
             break;
@@ -46,6 +47,10 @@ function processCommand(command) {
             const filtered = todoImportant.filter(str => str.includes('!'));
             console.log(sortByCharDesc(filtered, '!'));
             break
+        case 'user':
+            if (commandArray.length < 2) break;
+            const todosUser = getTodosFromUser(getTodos(), commandArray[1]);
+            console.log(todosUser);
         default:
             console.log('wrong command');
             break;
@@ -58,3 +63,27 @@ function sortByCharDesc(strings, char) {
 }
 
 // TODO you can do it!
+
+function getTodosFromUser(todos, username) {
+    if (!username) return [];
+    
+    const result = [];
+    const searchUsername = username.toLowerCase().trim();
+    
+    for (let i = 0; i < todos.length; i++) {
+        const todo = todos[i];
+        
+        const authorRegex = /\/\/\s*TODO\s*\{\s*([^;]+)\s*;/i;
+        const authorMatch = todo.match(authorRegex);
+        
+        if (authorMatch) {
+            const todoAuthor = authorMatch[1].trim().toLowerCase();
+            
+            if (todoAuthor === searchUsername) {
+                result.push(todo);
+            }
+        }
+    }
+    
+    return result;
+}
