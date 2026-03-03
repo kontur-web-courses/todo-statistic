@@ -11,11 +11,21 @@ function getFiles() {
     return filePaths.map(path => readFile(path));
 }
 
+function getTodos() {
+    
+}
+
 function processCommand(command) {
     switch (command) {
         case 'exit':
             process.exit(0);
             break;
+        case 'show':
+            const todos = getTodos();
+            console.log(todos);
+            break
+        case 'important':
+            break
         default:
             console.log('wrong command');
             break;
