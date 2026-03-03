@@ -12,7 +12,24 @@ function getFiles() {
 }
 
 function getTodos() {
-    
+    const todos = [];
+
+    for (const content of files) {
+        const lines = content.split('\n');
+
+        for (const line of lines) {
+            const commentStart = line.indexOf('//');
+
+            if (commentStart !== -1) {
+                const comment = line.substring(commentStart + 2);
+                if (comment.toLowerCase().includes('todo')) {
+                    todos.push(comment.trim());
+                }
+            }
+        }
+    }
+
+    return todos;
 }
 
 function processCommand(command) {
@@ -25,11 +42,19 @@ function processCommand(command) {
             console.log(todos);
             break
         case 'important':
+            const todoImportant = getTodos();
+            const filtered = todoImportant.filter(str => str.includes('!'));
+            console.log(sortByCharDesc(filtered, '!'));
             break
         default:
             console.log('wrong command');
             break;
     }
+}
+
+function sortByCharDesc(strings, char) {
+    const countOccurrences = (str) => str.split(char).length - 1;
+    return strings.slice().sort((a, b) => countOccurrences(b) - countOccurrences(a));
 }
 
 // TODO you can do it!
